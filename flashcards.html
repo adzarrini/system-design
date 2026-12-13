@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System Design Flashcards</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #e4e4e0;
+    --accent: #2f6fde; --accent-soft: #e8f0fd; --good: #1f8a4c; --good-soft: #e6f4ec;
+    --bad: #c0392b; --bad-soft: #fbeae8; --code-bg: #f1f1ee;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121214; --panel: #1b1b1e; --ink: #ececee; --muted: #9a9aa2; --line: #2c2c31;
+      --accent: #6f9cf0; --accent-soft: #1d2a42; --good: #4cc47f; --good-soft: #16301f;
+      --bad: #ef6f62; --bad-soft: #3a1c19; --code-bg: #232327;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { background: var(--panel); border-bottom: 1px solid var(--line); }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 16px 24px; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+  h1 { font-size: 20px; margin: 0; }
+  a { color: var(--accent); }
+  .sub { color: var(--muted); font-size: 13px; }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  .stat { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; min-width: 96px; }
+  .stat b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 12px; color: var(--muted); }
+  .controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-top: 12px; }
+  select, button { font: inherit; border-radius: 6px; }
+  select { color: var(--ink); background: var(--bg); border: 1px solid var(--line); padding: 4px 8px; }
+  button { cursor: pointer; }
+  .btn-quiet { background: none; border: 1px solid var(--line); color: var(--muted); padding: 4px 10px; }
+  .btn-quiet:hover { color: var(--ink); border-color: var(--muted); }
+  .tabs { display: flex; gap: 4px; margin-top: 18px; }
+  .tab { background: none; border: 1px solid transparent; color: var(--muted); padding: 6px 12px; }
+  .tab.on { background: var(--panel); border-color: var(--line); color: var(--ink); font-weight: 600; }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 26px 28px; margin-top: 16px;
+          min-height: 260px; display: flex; flex-direction: column; }
+  .meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); gap: 12px; }
+  .pill { font-size: 11px; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+  .q { font-size: 20px; font-weight: 600; line-height: 1.4; margin: 18px 0 8px; }
+  .a { border-top: 1px dashed var(--line); margin-top: 14px; padding-top: 14px; font-size: 16px; }
+  .a ul { margin: 6px 0; padding-left: 20px; }
+  code { font: 13.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+  .actions { margin-top: auto; padding-top: 22px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .big { border: none; padding: 10px 22px; font-weight: 600; font-size: 15px; border-radius: 8px; min-width: 150px; }
+  .show { background: var(--accent); color: #fff; }
+  .miss { background: var(--bad-soft); color: var(--bad); }
+  .got { background: var(--good-soft); color: var(--good); }
+  .big:hover { filter: brightness(0.95); }
+  kbd { font: 11px ui-monospace, monospace; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 6px; opacity: .7; }
+  .hint { text-align: center; color: var(--muted); font-size: 12px; margin-top: 10px; }
+  .done { text-align: center; }
+  .done h2 { margin: 10px 0 6px; }
+  .bar { height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; margin-top: 14px; }
+  .bar > div { height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+
+  .browse input { width: 100%; font: inherit; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px;
+                  background: var(--panel); color: var(--ink); margin-top: 16px; }
+  .browse h3 { font-size: 14px; color: var(--muted); margin: 22px 0 6px; }
+  .item { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-top: 8px; }
+  .item .iq { font-weight: 600; }
+  .item .ia { color: var(--muted); margin-top: 4px; font-size: 14px; }
+  .item .box { float: right; font-size: 11px; color: var(--muted); }
+  .locked { opacity: .5; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>System Design Flashcards</h1>
+        <div class="sub">Spaced repetition · cards unlock as you reach each lesson · <a href="index.html">← Back to the plan</a></div>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="s-due">0</b><span>due today</span></div>
+      <div class="stat"><b id="s-new">0</b><span>new today</span></div>
+      <div class="stat"><b id="s-learned">0</b><span>learning</span></div>
+      <div class="stat"><b id="s-mastered">0</b><span>mastered</span></div>
+      <div class="stat"><b id="s-unlocked">0</b><span>unlocked / total</span></div>
+    </div>
+    <div class="controls">
+      <label>Cards from <select id="scope"></select></label>
+      <label>New cards per day <select id="newlimit">
+        <option>5</option><option>10</option><option>15</option><option>20</option><option>30</option><option>50</option>
+      </select></label>
+      <button class="btn-quiet" id="reset">Reset card progress</button>
+    </div>
+    <div class="tabs">
+      <button class="tab on" data-tab="review">Today's review</button>
+      <button class="tab" data-tab="practice">Practice anything</button>
+      <button class="tab" data-tab="browse">Browse all</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="review"></div>
+  <div id="browse" class="browse" hidden></div>
+</main>
+
+<script src="cards.js"></script>
+<script>
+// ---------- Storage ----------
+const KEY = "system-design-cards-v1";
+const PLAN_KEY = "system-design-plan-v1";
+const INTERVALS = [0, 1, 3, 7, 14, 30]; // days until next review for boxes 1–5 (box 0 = new)
+const MASTERED = 5;
+const CARDS = window.CARDS || [];
+
+const st = (() => {
+  try { return Object.assign({ cards: {}, scope: "plan", newLimit: 10, introduced: {} }, JSON.parse(localStorage.getItem(KEY) || "{}")); }
+  catch { return { cards: {}, scope: "plan", newLimit: 10, introduced: {} }; }
+})();
+const save = () => localStorage.setItem(KEY, JSON.stringify(st));
+
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const addDays = (iso, n) => { const [y, m, d] = iso.split("-").map(Number); const t = new Date(y, m - 1, d + n);
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; };
+
+// Which plan day are we on? Read the start date the plan page saved.
+function planDay() {
+  try {
+    const plan = JSON.parse(localStorage.getItem(PLAN_KEY) || "{}");
+    if (!plan.start) return null;
+    const [y, m, d] = plan.start.split("-").map(Number);
+    const now = new Date(); now.setHours(0, 0, 0, 0);
+    return Math.round((now - new Date(y, m - 1, d)) / 86400000) + 1;
+  } catch { return null; }
+}
+function unlockedThrough() {
+  if (st.scope === "all") return 99;
+  if (st.scope !== "plan") return Number(st.scope);
+  const d = planDay();
+  return d === null ? 99 : Math.max(1, d); // always unlock at least Day 1
+}
+const unlocked = () => CARDS.filter(c => c.day <= unlockedThrough());
+const info = c => st.cards[c.id] || { box: 0, due: null };
+
+// ---------- Markdown subset ----------
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const inl = s => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+function md(text) {
+  let out = "", list = false;
+  for (const raw of text.split("\n")) {
+    const l = raw.trim();
+    if (l.startsWith("- ")) { if (!list) { out += "<ul>"; list = true; } out += `<li>${inl(l.slice(2))}</li>`; }
+    else { if (list) { out += "</ul>"; list = false; } if (l) out += `<div>${inl(l)}</div>`; }
+  }
+  return out + (list ? "</ul>" : "");
+}
+
+// ---------- Session ----------
+let mode = "review", queue = [], idx = 0, revealed = false, sessionDone = 0, sessionTotal = 0;
+const missedToday = new Set(); // cards missed this session restart at box 1 even if you get them right later
+
+function dueCards() {
+  const t = today();
+  return unlocked().filter(c => { const i = info(c); return i.box > 0 && i.due <= t; })
+                   .sort((a, b) => info(a).due.localeCompare(info(b).due) || a.day - b.day);
+}
+function newCardsToday() {
+  const t = today();
+  const already = st.introduced[t] || 0;
+  const remaining = Math.max(0, st.newLimit - already);
+  return unlocked().filter(c => info(c).box === 0).sort((a, b) => a.day - b.day).slice(0, remaining);
+}
+function startReview() {
+  mode = "review";
+  queue = [...dueCards(), ...newCardsToday()];
+  idx = 0; revealed = false; sessionDone = 0; sessionTotal = queue.length;
+  draw();
+}
+function startPractice() {
+  mode = "practice";
+  queue = unlocked().slice().sort(() => Math.random() - 0.5);
+  idx = 0; revealed = false; sessionDone = 0; sessionTotal = queue.length;
+  draw();
+}
+
+function grade(correct) {
+  const c = queue[idx];
+  if (mode === "review") {
+    const t = today();
+    const i = info(c);
+    if (i.box === 0) st.introduced[t] = (st.introduced[t] || 0) + 1;
+    if (correct) {
+      const box = missedToday.has(c.id) ? 1 : Math.min(MASTERED, i.box + 1);
+      st.cards[c.id] = { box, due: addDays(t, INTERVALS[box]) };
+    } else {
+      st.cards[c.id] = { box: 1, due: t };
+      missedToday.add(c.id);
+      queue.push(c); // see it again before the session ends
+      sessionTotal++;
+    }
+    save();
+  } else if (!correct) {
+    queue.push(c); sessionTotal++;
+  }
+  sessionDone++;
+  idx++; revealed = false;
+  draw();
+}
+
+// ---------- Drawing ----------
+const reviewEl = document.getElementById("review");
+const browseEl = document.getElementById("browse");
+
+function drawStats() {
+  const u = unlocked();
+  document.getElementById("s-due").textContent = dueCards().length;
+  document.getElementById("s-new").textContent = newCardsToday().length;
+  document.getElementById("s-learned").textContent = u.filter(c => info(c).box > 0 && info(c).box < MASTERED).length;
+  document.getElementById("s-mastered").textContent = u.filter(c => info(c).box >= MASTERED).length;
+  document.getElementById("s-unlocked").textContent = `${u.length} / ${CARDS.length}`;
+}
+
+function draw() {
+  drawStats();
+  if (mode === "browse") return drawBrowse();
+  if (!CARDS.length) {
+    reviewEl.innerHTML = `<div class="card done"><h2>No cards found</h2><p>Run <code>python3 build.py</code> in this folder to generate <code>cards.js</code>.</p></div>`;
+    return;
+  }
+  if (idx >= queue.length) {
+    const nextDue = unlocked().map(c => info(c).due).filter(Boolean).filter(d => d > today()).sort()[0];
+    const lockedCount = CARDS.length - unlocked().length;
+    reviewEl.innerHTML = `<div class="card done">
+      <h2>${mode === "review" ? (sessionTotal ? "Done for today 🎉" : "Nothing due right now") : "Practice round complete"}</h2>
+      <p class="sub">${mode === "review"
+        ? (nextDue ? `Next cards are due ${new Date(nextDue + "T00:00").toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })}.` : "Come back tomorrow for more.")
+          + (lockedCount ? ` ${lockedCount} cards unlock as you reach later lessons.` : "")
+        : "Practice mode doesn't change your review schedule."}</p>
+      <div class="actions">
+        ${mode === "review" ? `<button class="big show" id="go-practice">Practice anything</button>` : `<button class="big show" id="again">Shuffle and go again</button>`}
+      </div></div>`;
+    document.getElementById("go-practice")?.addEventListener("click", () => setTab("practice"));
+    document.getElementById("again")?.addEventListener("click", startPractice);
+    return;
+  }
+  const c = queue[idx];
+  const i = info(c);
+  const label = mode === "practice" ? "Practice" : i.box === 0 ? "New" : i.due < today() ? "Overdue" : "Review";
+  reviewEl.innerHTML = `
+    <div class="bar"><div style="width:${sessionTotal ? (sessionDone / sessionTotal) * 100 : 0}%"></div></div>
+    <div class="card">
+      <div class="meta"><span>Day ${c.day} · ${esc(c.topic)}</span><span class="pill">${label} · ${sessionDone + 1} of ${sessionTotal}</span></div>
+      <div class="q">${inl(c.q)}</div>
+      ${revealed ? `<div class="a">${md(c.a)}</div>` : ""}
+      <div class="actions">
+        ${revealed
+          ? `<button class="big miss" id="miss">Missed it<kbd>1</kbd></button><button class="big got" id="got">Got it<kbd>2</kbd></button>`
+          : `<button class="big show" id="reveal">Show answer<kbd>Space</kbd></button>`}
+      </div>
+    </div>
+    <div class="hint">Try to answer out loud before revealing. Be honest: "Missed it" brings the card back sooner.</div>`;
+  document.getElementById("reveal")?.addEventListener("click", () => { revealed = true; draw(); });
+  document.getElementById("miss")?.addEventListener("click", () => grade(false));
+  document.getElementById("got")?.addEventListener("click", () => grade(true));
+}
+
+function drawBrowse() {
+  const q = (browseEl.querySelector("input")?.value || "").toLowerCase();
+  const limit = unlockedThrough();
+  const boxName = b => b === 0 ? "new" : b >= MASTERED ? "mastered" : `box ${b}`;
+  let html = `<input id="search" placeholder="Search questions and answers…" value="${esc(q)}">`;
+  let lastDay = null;
+  for (const c of CARDS) {
+    if (q && !(c.q + " " + c.a).toLowerCase().includes(q)) continue;
+    if (c.day !== lastDay) { html += `<h3>Day ${c.day}: ${esc(c.topic)}${c.day > limit ? " (locked)" : ""}</h3>`; lastDay = c.day; }
+    html += `<div class="item ${c.day > limit ? "locked" : ""}"><span class="box">${boxName(info(c).box)}</span>
+             <div class="iq">${inl(c.q)}</div><div class="ia">${md(c.a)}</div></div>`;
+  }
+  browseEl.innerHTML = html;
+  const s = document.getElementById("search");
+  s.focus(); s.setSelectionRange(s.value.length, s.value.length);
+  s.addEventListener("input", drawBrowse);
+}
+
+// ---------- Controls ----------
+function setTab(tab) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.dataset.tab === tab));
+  reviewEl.hidden = tab === "browse";
+  browseEl.hidden = tab !== "browse";
+  if (tab === "review") startReview();
+  else if (tab === "practice") startPractice();
+  else { mode = "browse"; draw(); }
+}
+document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => setTab(t.dataset.tab)));
+
+const scopeEl = document.getElementById("scope");
+const pd = planDay();
+const maxDay = Math.max(0, ...CARDS.map(c => c.day));
+scopeEl.innerHTML =
+  `<option value="plan">Lessons I've reached${pd === null ? " (plan not started; showing all)" : ` (through day ${Math.min(Math.max(pd, 1), maxDay)})`}</option>` +
+  `<option value="all">All days</option>` +
+  Array.from({ length: maxDay }, (_, k) => `<option value="${k + 1}">Days 1–${k + 1}</option>`).join("");
+scopeEl.value = st.scope;
+scopeEl.addEventListener("change", () => { st.scope = scopeEl.value; save(); setTab(document.querySelector(".tab.on").dataset.tab); });
+
+const limitEl = document.getElementById("newlimit");
+limitEl.value = String(st.newLimit);
+limitEl.addEventListener("change", () => { st.newLimit = Number(limitEl.value); save(); if (mode === "review") startReview(); });
+
+document.getElementById("reset").addEventListener("click", e => {
+  const b = e.currentTarget;
+  if (b.dataset.armed) { st.cards = {}; st.introduced = {}; save(); b.textContent = "Reset card progress"; delete b.dataset.armed; setTab("review"); }
+  else { b.dataset.armed = "1"; b.textContent = "Click again to confirm"; setTimeout(() => { b.textContent = "Reset card progress"; delete b.dataset.armed; }, 3000); }
+});
+
+document.addEventListener("keydown", e => {
+  if (mode === "browse" || e.target.matches("input, select")) return;
+  if (idx >= queue.length) return;
+  if (!revealed && (e.code === "Space" || e.key === "Enter")) { e.preventDefault(); revealed = true; draw(); }
+  else if (revealed && e.key === "1") grade(false);
+  else if (revealed && e.key === "2") grade(true);
+});
+
+startReview();
+</script>
+</body>
+</html>

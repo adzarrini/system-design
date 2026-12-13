@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System Design in 30 Days</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #e4e4e0;
+    --accent: #2f6fde; --accent-soft: #e8f0fd; --done: #1f8a4c; --done-soft: #e6f4ec;
+    --today: #b26a00; --today-soft: #fdf2e1; --code-bg: #f1f1ee;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121214; --panel: #1b1b1e; --ink: #ececee; --muted: #9a9aa2; --line: #2c2c31;
+      --accent: #6f9cf0; --accent-soft: #1d2a42; --done: #4cc47f; --done-soft: #16301f;
+      --today: #f0a840; --today-soft: #3a2a12; --code-bg: #232327;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 16px 24px; }
+  .top { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: center; justify-content: space-between; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .controls { display: flex; gap: 12px; align-items: center; font-size: 13px; color: var(--muted); flex-wrap: wrap; }
+  .controls input[type=date] { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+                               border-radius: 6px; padding: 4px 8px; }
+  button { font: inherit; cursor: pointer; border-radius: 6px; }
+  .btn-quiet { background: none; border: 1px solid var(--line); color: var(--muted); padding: 4px 10px; }
+  .btn-quiet:hover { color: var(--ink); border-color: var(--muted); }
+  .progress { margin-top: 12px; display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--muted); }
+  .bar { flex: 1; height: 8px; background: var(--line); border-radius: 99px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--done); width: 0; transition: width .3s; }
+  .progress strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+  main .wrap { padding-top: 8px; padding-bottom: 60px; }
+  section.week { margin-top: 28px; }
+  .week-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+               border-bottom: 1px solid var(--line); padding-bottom: 6px; margin-bottom: 14px; }
+  .week-head h2 { font-size: 17px; margin: 0; }
+  .week-head .goal { color: var(--muted); font-size: 13px; }
+  .week-head .count { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 14px 12px;
+          display: flex; flex-direction: column; gap: 8px; }
+  .card.done { border-color: var(--done); background: linear-gradient(var(--done-soft), var(--panel) 70%); }
+  .card.today { border-color: var(--today); box-shadow: 0 0 0 1px var(--today); }
+  .card-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); }
+  .pill { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
+  .card.done .pill { background: var(--done-soft); color: var(--done); }
+  .card.today .pill { background: var(--today-soft); color: var(--today); }
+  .card h3 { font-size: 15px; margin: 0; line-height: 1.3; }
+  .tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+  .tasks label { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; cursor: pointer; }
+  .tasks input { margin-top: 3px; accent-color: var(--done); flex: none; }
+  .tasks input:checked + span { color: var(--muted); text-decoration: line-through; }
+  .open { margin-top: auto; align-self: flex-start; background: var(--accent-soft); color: var(--accent);
+          border: none; padding: 5px 10px; font-size: 13px; font-weight: 600; }
+  .open:hover { filter: brightness(0.96); }
+
+  /* Reader */
+  .reader { position: fixed; inset: 0; z-index: 20; display: none; }
+  .reader.show { display: block; }
+  .scrim { position: absolute; inset: 0; background: rgba(0,0,0,.35); }
+  .sheet { position: absolute; top: 0; right: 0; bottom: 0; width: min(860px, 100%); background: var(--panel);
+           display: flex; flex-direction: column; box-shadow: -10px 0 30px rgba(0,0,0,.15); }
+  .sheet-bar { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  .sheet-bar .title { flex: 1; font-size: 13px; color: var(--muted); }
+  .sheet-body { overflow-y: auto; padding: 8px 40px 60px; }
+  .sheet-foot { display: flex; justify-content: space-between; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); }
+
+  .md h1 { font-size: 26px; margin: 18px 0 4px; }
+  .md h2 { font-size: 19px; margin: 28px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+  .md h3 { font-size: 16px; margin: 20px 0 6px; }
+  .md h4 { font-size: 15px; margin: 16px 0 4px; }
+  .md p { margin: 8px 0; }
+  .md ul, .md ol { margin: 6px 0; padding-left: 22px; }
+  .md li { margin: 3px 0; }
+  .md li > ul, .md li > ol { margin: 2px 0; }
+  .md code { font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--code-bg);
+             padding: 1px 5px; border-radius: 4px; }
+  .md pre { background: var(--code-bg); padding: 12px 14px; border-radius: 8px; overflow-x: auto; margin: 10px 0; }
+  .md pre code { background: none; padding: 0; font-size: 12.5px; line-height: 1.5; }
+  .md table { border-collapse: collapse; margin: 10px 0; font-size: 13.5px; display: block; overflow-x: auto; }
+  .md th, .md td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  .md th { background: var(--code-bg); }
+  .md blockquote { margin: 10px 0; padding: 4px 14px; border-left: 3px solid var(--accent); color: var(--muted); }
+  .md details { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 10px 0; }
+  .md details[open] { background: var(--bg); }
+  .md summary { cursor: pointer; font-weight: 600; }
+  .md hr { border: none; border-top: 1px dashed var(--line); margin: 20px 0; }
+  .md a { color: var(--accent); }
+  .md em { color: var(--muted); }
+  @media (max-width: 640px) { .sheet-body { padding: 8px 18px 60px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>System Design in 30 Days</h1>
+        <div class="sub">28 lessons · ~75 min on weekdays, ~2 h on weekends · progress saves in this browser</div>
+      </div>
+      <div class="controls">
+        <label>Start date <input type="date" id="start"></label>
+        <button class="btn-quiet" id="glossary">Glossary</button>
+        <a class="btn-quiet" href="flashcards.html" style="text-decoration:none">Flashcards →</a>
+        <button class="btn-quiet" id="jump">Jump to today</button>
+        <button class="btn-quiet" id="reset">Reset progress</button>
+      </div>
+    </div>
+    <div class="progress">
+      <div class="bar"><div id="bar"></div></div>
+      <span><strong id="pct">0%</strong> · <span id="counts"></span></span>
+    </div>
+  </div>
+</header>
+
+<main><div class="wrap" id="weeks"></div></main>
+
+<div class="reader" id="reader" aria-hidden="true">
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="reader-title">
+    <div class="sheet-bar">
+      <span class="title" id="reader-title"></span>
+      <button class="btn-quiet" id="close">Close (Esc)</button>
+    </div>
+    <div class="sheet-body md" id="reader-body"></div>
+    <div class="sheet-foot">
+      <button class="btn-quiet" id="prev">← Previous</button>
+      <button class="btn-quiet" id="next">Next →</button>
+    </div>
+  </div>
+</div>
+
+<script src="lessons.js"></script>
+<script>
+const WEEKS = [
+  { n: 1, title: "Week 1: Building blocks", goal: "Know what each component does and when to use it." },
+  { n: 2, title: "Week 2: Data and databases", goal: "Choose a database and explain how it scales." },
+  { n: 3, title: "Week 3: Distributed systems patterns", goal: "Handle async work, failures and scale between services." },
+  { n: 4, title: "Week 4: Interview practice", goal: "Run the full interview format under time pressure." },
+];
+
+const DESIGN_TASKS = ["Design it yourself (40 min timer)", "Compare with the reference", "Answer the follow-up questions", "Write down what you missed"];
+
+const DAYS = [
+  // Week 1
+  { day: 1, title: "How the Web Works", tasks: ["Read the lesson", "Run the dig and curl -v exercises", "Explain the URL flow in under 90 s"] },
+  { day: 2, title: "Scaling and Load Balancing", tasks: ["Read the lesson", "Draw the baseline architecture from memory", "Solve the server-count exercise"] },
+  { day: 3, title: "Caching", tasks: ["Read the lesson", "Code cache-aside with a TTL", "Code an LRU cache with OrderedDict", "Practice your caching story"] },
+  { day: 4, title: "CDNs and Storage Types", tasks: ["Read the lesson", "Draw the user-upload pattern", "Do the storage estimate", "Prepare your S3 backup story"] },
+  { day: 5, title: "API Design", tasks: ["Read the lesson", "Design the Venmo-style API", "Sketch idempotency key storage"] },
+  { day: 6, title: "Back-of-Envelope Estimation", tasks: ["Memorize the latency numbers", "Do the 4 estimation drills (5 min each)"] },
+  { day: 7, title: "Review + Design Pastebin", tasks: ["Week 1 quick review", "Design Pastebin (40 min)", "Compare with the reference and reflect"] },
+  // Week 2
+  { day: 8, title: "SQL vs NoSQL", tasks: ["Read the lesson", "Pick a database for all 7 scenarios"] },
+  { day: 9, title: "Indexing and Storage Engines", tasks: ["Read the lesson", "Do the index exercise", "Explain HBase writes in 2 min"] },
+  { day: 10, title: "Replication", tasks: ["Read the lesson", "Walk through a primary failure", "Do the quorum exercise"] },
+  { day: 11, title: "Partitioning and Sharding", tasks: ["Read the lesson", "Pick shard keys for the 4 scenarios", "Code consistent hashing with virtual nodes"] },
+  { day: 12, title: "Consistency, Transactions, CAP", tasks: ["Read the lesson", "Write safe money-transfer pseudocode", "Classify the systems as CP or AP", "Draw the transactional outbox"] },
+  { day: 13, title: "Case Study: Your Consent Store", tasks: ["Reconstruct the architecture", "Analyze it with this week's concepts", "Write the 3-minute story", "Record yourself telling it"] },
+  { day: 14, title: "Review + Design a Key-Value Store", tasks: ["Week 2 quick review", "Design the key-value store (40 min)", "Fill in the HBase comparison table"] },
+  // Week 3
+  { day: 15, title: "Message Queues and Streams", tasks: ["Read the lesson", "Design the async photo pipeline", "Write the no-double-charge consumer"] },
+  { day: 16, title: "Reliability Patterns", tasks: ["Read the lesson", "Code a retry decorator with jitter", "Code a circuit breaker", "Solve the checkout scenario"] },
+  { day: 17, title: "Rate Limiting and Unique IDs", tasks: ["Read the lesson", "Code a token bucket", "Code a sliding window counter", "Code a Snowflake ID generator"] },
+  { day: 18, title: "Microservices", tasks: ["Read the lesson", "Draw the checkout saga (both styles)", "Write the strangler-fig plan", "Prepare your Data Mask extraction story"] },
+  { day: 19, title: "Consensus and Coordination", tasks: ["Read the lesson", "Explain Raft election in 60 s", "Design the exactly-once billing job", "Watch the Raft visualization"] },
+  { day: 20, title: "Observability and Security", tasks: ["Read the lesson", "Define SLOs for a payments API", "Design authentication for the 3 cases", "Write your on-call incident story"] },
+  { day: 21, title: "Interview Framework + Review", tasks: ["Week 3 quick review", "Memorize the 6-step framework", "Timed run: design a web crawler"] },
+  // Week 4
+  { day: 22, title: "Design a URL Shortener", tasks: DESIGN_TASKS },
+  { day: 23, title: "Design a Rate Limiter", tasks: DESIGN_TASKS },
+  { day: 24, title: "Design a News Feed", tasks: DESIGN_TASKS },
+  { day: 25, title: "Design a Chat System", tasks: DESIGN_TASKS },
+  { day: 26, title: "Design a Notification System", tasks: DESIGN_TASKS },
+  { day: 27, title: "Design a Payment System", tasks: DESIGN_TASKS },
+  { day: 28, title: "Mock Interview + Next Steps", tasks: ["Do a timed mock interview", "Score yourself with the rubric", "Build your cheat sheet", "Plan your next steps"] },
+];
+
+// ---------- State ----------
+const KEY = "system-design-plan-v1";
+const state = load();
+function load() {
+  try { return Object.assign({ checks: {}, start: "" }, JSON.parse(localStorage.getItem(KEY) || "{}")); }
+  catch { return { checks: {}, start: "" }; }
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+
+function nextMonday() {
+  const d = new Date(); d.setHours(0, 0, 0, 0);
+  const add = (8 - d.getDay()) % 7; // Monday = 1; 0 if today is Monday
+  d.setDate(d.getDate() + add);
+  return d;
+}
+function toISO(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+function fromISO(s) { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); }
+if (!state.start) { state.start = toISO(nextMonday()); save(); }
+
+function dateFor(day) { const d = fromISO(state.start); d.setDate(d.getDate() + day - 1); return d; }
+function todayIndex() {
+  const t = new Date(); t.setHours(0, 0, 0, 0);
+  return Math.round((t - fromISO(state.start)) / 86400000) + 1;
+}
+
+// ---------- Render plan ----------
+const weeksEl = document.getElementById("weeks");
+function render() {
+  weeksEl.innerHTML = "";
+  const today = todayIndex();
+  let doneTasks = 0, totalTasks = 0, doneDays = 0;
+  for (const w of WEEKS) {
+    const days = DAYS.filter(d => Math.ceil(d.day / 7) === w.n);
+    const sec = document.createElement("section");
+    sec.className = "week";
+    let weekDone = 0;
+    const grid = document.createElement("div");
+    grid.className = "grid";
+    for (const d of days) {
+      const checks = d.tasks.map((_, i) => !!state.checks[`${d.day}-${i}`]);
+      const n = checks.filter(Boolean).length;
+      const complete = n === d.tasks.length;
+      doneTasks += n; totalTasks += d.tasks.length;
+      if (complete) { doneDays++; weekDone++; }
+      const date = dateFor(d.day);
+      const isWeekend = date.getDay() === 0 || date.getDay() === 6;
+      const card = document.createElement("div");
+      card.className = "card" + (complete ? " done" : "") + (d.day === today ? " today" : "");
+      card.id = `card-${d.day}`;
+      card.innerHTML = `
+        <div class="card-top">
+          <span>Day ${d.day} · ${date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</span>
+          <span class="pill">${complete ? "Done" : d.day === today ? "Today" : isWeekend ? "~2 h" : "~75 min"}</span>
+        </div>
+        <h3>${d.title}</h3>
+        <ul class="tasks">${d.tasks.map((t, i) => `
+          <li><label><input type="checkbox" data-key="${d.day}-${i}" ${checks[i] ? "checked" : ""}><span>${t}</span></label></li>`).join("")}
+        </ul>
+        <button class="open" data-day="${d.day}">Open lesson →</button>`;
+      grid.appendChild(card);
+    }
+    sec.innerHTML = `<div class="week-head"><div><h2>${w.title}</h2><div class="goal">${w.goal}</div></div>
+                     <span class="count">${weekDone}/${days.length} days done</span></div>`;
+    sec.appendChild(grid);
+    weeksEl.appendChild(sec);
+  }
+  const pct = totalTasks ? Math.round((doneTasks / totalTasks) * 100) : 0;
+  document.getElementById("bar").style.width = pct + "%";
+  document.getElementById("pct").textContent = pct + "%";
+  document.getElementById("counts").textContent = `${doneDays}/28 days · ${doneTasks}/${totalTasks} tasks`;
+}
+
+weeksEl.addEventListener("change", e => {
+  if (e.target.matches("input[type=checkbox]")) {
+    if (e.target.checked) state.checks[e.target.dataset.key] = true;
+    else delete state.checks[e.target.dataset.key];
+    save(); render();
+  }
+});
+weeksEl.addEventListener("click", e => {
+  const b = e.target.closest(".open");
+  if (b) openLesson(Number(b.dataset.day));
+});
+
+const startEl = document.getElementById("start");
+startEl.value = state.start;
+startEl.addEventListener("change", () => { if (startEl.value) { state.start = startEl.value; save(); render(); } });
+document.getElementById("reset").addEventListener("click", () => {
+  const btn = document.getElementById("reset");
+  if (btn.dataset.armed) { state.checks = {}; save(); render(); btn.textContent = "Reset progress"; delete btn.dataset.armed; }
+  else { btn.dataset.armed = "1"; btn.textContent = "Click again to confirm"; setTimeout(() => { btn.textContent = "Reset progress"; delete btn.dataset.armed; }, 3000); }
+});
+document.getElementById("jump").addEventListener("click", () => {
+  const t = Math.min(Math.max(todayIndex(), 1), 28);
+  document.getElementById(`card-${t}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+});
+
+// ---------- Markdown (the subset these lessons use) ----------
+function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function inline(s) {
+  const codes = [];
+  s = esc(s).replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
+  s = s.replace(/\*\*([^*]+?)\*\*/g, "<strong>$1</strong>")
+       .replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\*)/g, "$1<em>$2</em>")
+       .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[i]}</code>`);
+}
+const indentOf = l => l.match(/^ */)[0].length;
+const LIST_RE = /^(\s*)([-*]|\d+\.)\s+(.*)$/;
+const isBlockStart = l => /^\s*(#{1,6}\s|```|\||>|<\/?(details|summary))/.test(l) || LIST_RE.test(l);
+
+function blocks(lines) {
+  let html = "", i = 0;
+  while (i < lines.length) {
+    const line = lines[i], t = line.trim();
+    if (!t) { i++; continue; }
+    let m;
+    if (t.startsWith("```")) {
+      const ind = indentOf(line), code = []; i++;
+      while (i < lines.length && !lines[i].trim().startsWith("```")) { code.push(lines[i].slice(Math.min(ind, indentOf(lines[i])))); i++; }
+      i++; html += `<pre><code>${esc(code.join("\n"))}</code></pre>`; continue;
+    }
+    if ((m = t.match(/^<details><summary>(.*)<\/summary>$/))) { html += `<details><summary>${inline(m[1])}</summary>`; i++; continue; }
+    if (/^<\/?(details|summary)/.test(t)) { html += t; i++; continue; }
+    if ((m = t.match(/^(#{1,6})\s+(.*)$/))) { const n = m[1].length; html += `<h${n}>${inline(m[2])}</h${n}>`; i++; continue; }
+    if (/^-{3,}$/.test(t)) { html += "<hr>"; i++; continue; }
+    if (t.startsWith("|")) {
+      const rows = [];
+      while (i < lines.length && lines[i].trim().startsWith("|")) { rows.push(lines[i].trim()); i++; }
+      const cells = r => r.replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+      const body = rows.filter((_, k) => k !== 1 || !/^[\s|:-]+$/.test(rows[1]));
+      html += "<table>" + body.map((r, k) => "<tr>" + cells(r).map(c => k === 0 ? `<th>${inline(c)}</th>` : `<td>${inline(c)}</td>`).join("") + "</tr>").join("") + "</table>";
+      continue;
+    }
+    if (t.startsWith(">")) {
+      const q = [];
+      while (i < lines.length && lines[i].trim().startsWith(">")) { q.push(lines[i].trim().replace(/^>\s?/, "")); i++; }
+      html += `<blockquote>${blocks(q)}</blockquote>`; continue;
+    }
+    if ((m = line.match(LIST_RE))) {
+      const base = indentOf(line), ordered = /\d/.test(m[2]);
+      html += ordered ? "<ol>" : "<ul>";
+      while (i < lines.length) {
+        const im = lines[i].match(LIST_RE);
+        if (!im || indentOf(lines[i]) !== base || /\d/.test(im[2]) !== ordered) break;
+        const item = [im[3]]; i++;
+        while (i < lines.length) {
+          const l = lines[i];
+          if (!l.trim()) {
+            let k = i; while (k < lines.length && !lines[k].trim()) k++;
+            if (k < lines.length && indentOf(lines[k]) > base) { item.push(""); i++; continue; }
+            break;
+          }
+          if (indentOf(l) <= base) break;
+          item.push(l); i++;
+        }
+        const rest = item.slice(1), ind = Math.min(...rest.filter(l => l.trim()).map(indentOf).concat([999]));
+        const inner = [item[0]].concat(rest.map(l => l.slice(Math.min(ind, indentOf(l)))));
+        let body = blocks(inner);
+        if (body.startsWith("<p>")) body = body.replace(/^<p>([\s\S]*?)<\/p>/, "$1");
+        html += `<li>${body}</li>`;
+      }
+      html += ordered ? "</ol>" : "</ul>";
+      continue;
+    }
+    const para = [];
+    while (i < lines.length && lines[i].trim() && !(para.length && isBlockStart(lines[i]))) { para.push(lines[i].trim()); i++; }
+    html += `<p>${inline(para.join(" "))}</p>`;
+  }
+  return html;
+}
+
+// ---------- Reader ----------
+const reader = document.getElementById("reader");
+let current = 0;
+function openLesson(day) {
+  const lesson = (window.LESSONS || {})[day];
+  current = day;
+  document.getElementById("reader-title").textContent = `Day ${day} of 28 · ${lesson ? lesson.file : ""}`;
+  document.getElementById("reader-body").innerHTML = lesson
+    ? blocks(lesson.md.split("\n"))
+    : `<p>Lesson not found. Run <code>python3 build.py</code> in this folder to regenerate <code>lessons.js</code>.</p>`;
+  document.getElementById("prev").disabled = day <= 1;
+  document.getElementById("next").disabled = day >= 28;
+  reader.classList.add("show"); reader.setAttribute("aria-hidden", "false");
+  document.getElementById("reader-body").scrollTop = 0;
+  history.replaceState(null, "", `#day-${day}`);
+}
+function openGlossary() {
+  current = 0;
+  document.getElementById("reader-title").textContent = "Glossary · glossary.md";
+  document.getElementById("reader-body").innerHTML = window.GLOSSARY
+    ? blocks(window.GLOSSARY.split("\n"))
+    : `<p>Glossary not found. Run <code>python3 build.py</code> in this folder.</p>`;
+  document.getElementById("prev").disabled = true;
+  document.getElementById("next").disabled = true;
+  reader.classList.add("show"); reader.setAttribute("aria-hidden", "false");
+  document.getElementById("reader-body").scrollTop = 0;
+  history.replaceState(null, "", "#glossary");
+}
+document.getElementById("glossary").addEventListener("click", openGlossary);
+function closeLesson() {
+  reader.classList.remove("show"); reader.setAttribute("aria-hidden", "true");
+  history.replaceState(null, "", location.pathname);
+  document.getElementById(`card-${current}`)?.scrollIntoView({ block: "center" });
+}
+document.getElementById("close").addEventListener("click", closeLesson);
+document.getElementById("scrim").addEventListener("click", closeLesson);
+document.getElementById("prev").addEventListener("click", () => current > 1 && openLesson(current - 1));
+document.getElementById("next").addEventListener("click", () => current < 28 && openLesson(current + 1));
+document.addEventListener("keydown", e => {
+  if (!reader.classList.contains("show")) return;
+  if (e.key === "Escape") closeLesson();
+  if (current === 0) return; // glossary has no prev/next
+  if (e.key === "ArrowRight" && current < 28) openLesson(current + 1);
+  if (e.key === "ArrowLeft" && current > 1) openLesson(current - 1);
+});
+
+render();
+const hash = location.hash.match(/^#day-(\d+)$/);
+if (hash) openLesson(Number(hash[1]));
+if (location.hash === "#glossary") openGlossary();
+</script>
+</body>
+</html>
